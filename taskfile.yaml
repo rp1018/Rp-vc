@@ -25,27 +25,39 @@ tasks:
     desc: "Print the local install hint, unless the CLI already installed dependencies"
     status:
       # Skip when `lk agent init --install` already ran the install task.
-      - test -n "$LIVEKIT_DEPS_INSTALLED"
-    cmds:
-      - echo '{{ indent .INDENT "uv sync" }}'
+      - sh: test -n "$LIVEKIT_DEPS_INSTALLED"
+        platforms: unix,darwin,linux
+      - pwsh: '$env:LIVEKIT_DEPS_INSTALLED'
+        platforms: windows
 
   set_agent_name_if_present:
     status:
-      - test -z "$LIVEKIT_AGENT_NAME"
+      - sh: test -z "$LIVEKIT_AGENT_NAME"
+        platforms: unix,darwin,linux
+      - pwsh: 'not $env:LIVEKIT_AGENT_NAME'
+        platforms: windows
     cmds:
-      - |
-        old='agent_name="my-agent"'
-        new='agent_name="{{ .LIVEKIT_AGENT_NAME }}"'
-        file="{{ .PYTHON_MAIN }}"
-        tmp="$(mktemp)"
-        while IFS= read -r line; do
-          printf '%s\n' "${line//$old/$new}" >> "$tmp"
-        done < "$file"
-        mv "$tmp" "$file"
+      - sh: |
+          old='agent_name="my-agent"'
+          new='agent_name="{{ .LIVEKIT_AGENT_NAME }}"'
+          file="{{ .PYTHON_MAIN }}"
+          tmp="$(mktemp)"
+          sed "s/$old/$new/g" "$file" > "$tmp"
+          mv "$tmp" "$file"
+        platforms: unix,darwin,linux
+      - pwsh: |
+          $old = 'agent_name="my-agent"'
+          $new = 'agent_name="{{ .LIVEKIT_AGENT_NAME }}"'
+          $file = "{{ .PYTHON_MAIN }}"
+          (Get-Content $file) -replace $old, $new | Set-Content $file
+        platforms: windows
 
   help_run_console:
     status:
-      - test -n "$LIVEKIT_AGENT_NAME"
+      - sh: test -n "$LIVEKIT_AGENT_NAME"
+        platforms: unix,darwin,linux
+      - pwsh: '$env:LIVEKIT_AGENT_NAME'
+        platforms: windows
     cmds:
       - echo 'To try your new agent directly in your terminal:'
       - echo ''
@@ -55,7 +67,10 @@ tasks:
 
   help_open_web_console:
     status:
-      - test -z "$LIVEKIT_AGENT_NAME"
+      - sh: test -z "$LIVEKIT_AGENT_NAME"
+        platforms: unix,darwin,linux
+      - pwsh: 'not $env:LIVEKIT_AGENT_NAME'
+        platforms: windows
     vars:
       CONSOLE_URL: "https://cloud.livekit.io/projects/p_/agents/console"
       CONSOLE_LINK: '{{ print "\x1b]8;;" .CONSOLE_URL "/?autoStart=true&agentName=" .LIVEKIT_AGENT_NAME "\x1b\\\x1b[36;4m" .CONSOLE_URL "/?autoStart=true&agentName=" .LIVEKIT_AGENT_NAME "\x1b[0m\x1b]8;;\x1b\\" }}'
@@ -72,7 +87,10 @@ tasks:
 
   help_open_sandbox_if_present:
     status:
-      - test -z "$LIVEKIT_SANDBOX_ID"
+      - sh: test -z "$LIVEKIT_SANDBOX_ID"
+        platforms: unix,darwin,linux
+      - pwsh: 'not $env:LIVEKIT_SANDBOX_ID'
+        platforms: windows
     vars:
       SANDBOX_URL: 'https://{{ .LIVEKIT_SANDBOX_ID }}.sandbox.livekit.io'
       SANDBOX_LINK: '{{ print "\x1b]8;;" .SANDBOX_URL "\x1b\\\x1b[36;4m" .SANDBOX_URL "\x1b[0m\x1b]8;;\x1b\\" }}'
